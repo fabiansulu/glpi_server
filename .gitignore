@@ -1,0 +1,13 @@
+# Fichiers sensibles
+.env
+
+# Certificats SSL générés
+nginx/ssl/
+
+# Sauvegardes locales
+backups/
+
+# Fichiers éditeur
+.DS_Store
+*.swp
+*~

@@ -1,0 +1,17 @@
+[mysqld]
+# Encodage UTF-8 complet (emoji, caractères spéciaux)
+character-set-server  = utf8mb4
+collation-server      = utf8mb4_unicode_ci
+
+# Performances
+innodb_buffer_pool_size = 256M
+innodb_log_file_size    = 64M
+max_connections         = 100
+wait_timeout            = 600
+interactive_timeout     = 600
+
+# Requis par GLPI (désactiver le mode strict uniquement pour les champs vides)
+sql_mode = "ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+
+[client]
+default-character-set = utf8mb4

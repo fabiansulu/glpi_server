@@ -1,0 +1,111 @@
+services:
+
+  # ──────────────────────────────────────────
+  # Base de données MariaDB
+  # ──────────────────────────────────────────
+  mariadb:
+    image: mariadb:10.11
+    container_name: glpi_mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+      TZ: ${TZ}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+      - ./mariadb/conf.d:/etc/mysql/conf.d:ro
+    networks:
+      - glpi_net
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 40s
+
+  # ──────────────────────────────────────────
+  # Application GLPI
+  # ──────────────────────────────────────────
+  glpi:
+    image: diouxx/glpi:${GLPI_VERSION}
+    container_name: glpi_app
+    restart: unless-stopped
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    environment:
+      TIMEZONE: ${TZ}
+      # Variables de connexion transmises à GLPI
+      MARIADB_HOST: mariadb
+      MARIADB_PORT: 3306
+      MARIADB_DATABASE: ${MARIADB_DATABASE}
+      MARIADB_USER: ${MARIADB_USER}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD}
+    volumes:
+      - glpi_files:/var/www/html/glpi/files
+      - glpi_plugins:/var/www/html/glpi/plugins
+      - glpi_config:/var/www/html/glpi/config
+      - ./glpi/php/uploads.ini:/etc/php/8.2/apache2/conf.d/99-uploads.ini:ro
+    networks:
+      - glpi_net
+    expose:
+      - "80"
+
+  # ──────────────────────────────────────────
+  # Reverse proxy Nginx (terminaison TLS)
+  # ──────────────────────────────────────────
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: glpi_nginx
+    restart: unless-stopped
+    depends_on:
+      - glpi
+    ports:
+      - "${HTTP_PORT}:80"
+      - "${HTTPS_PORT}:443"
+    volumes:
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+      - nginx_logs:/var/log/nginx
+    networks:
+      - glpi_net
+
+  # ──────────────────────────────────────────
+  # Agent de découverte réseau (optionnel)
+  # FusionInventory / GLPI Agent
+  # ──────────────────────────────────────────
+  # glpi-agent:
+  #   image: glpi/glpi-agent:latest
+  #   container_name: glpi_agent
+  #   restart: unless-stopped
+  #   environment:
+  #     SERVER: http://nginx/front/inventory.php
+  #   networks:
+  #     - glpi_net
+
+# ──────────────────────────────────────────
+# Volumes persistants
+# ──────────────────────────────────────────
+volumes:
+  mariadb_data:
+    driver: local
+  glpi_files:
+    driver: local
+  glpi_plugins:
+    driver: local
+  glpi_config:
+    driver: local
+  nginx_logs:
+    driver: local
+
+# ──────────────────────────────────────────
+# Réseau interne isolé
+# ──────────────────────────────────────────
+networks:
+  glpi_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
